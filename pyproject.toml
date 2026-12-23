@@ -1,6 +1,6 @@
 [project]
 name = "agent-pass"
-version = "1.0.0"
+version = "1.1.0"
 description = "Limited, revocable permission for an AI agent to pay bills (made-up data)"
 requires-python = ">=3.12"
 dependencies = [

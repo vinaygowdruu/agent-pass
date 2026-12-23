@@ -1,11 +1,11 @@
-"""The demo's stolen keys and tricks. python -m sim.play attack [1-10] | new-bills | trick-bill"""
+"""The demo's stolen keys and tricks. python -m sim.play attack [1-10] | new-bills | trick-bill | pay RUPEES"""
 
 import os
 import sys
 
 import httpx2 as httpx
 
-from sim.attacks import NAMES, Agent, Attacks
+from sim.attacks import NAMES, Agent, Attacks, said
 from sim.catalog import FOOL
 
 
@@ -23,6 +23,11 @@ def main(argv: list[str]) -> int:  # pragma: no cover - checks/smoke.py runs it
             a.new_bill(231000, 224000, "city-power"),
         ]
         print("New bills for Meera: " + ", ".join(made))
+        return 0
+    if argv[:1] == ["pay"] and len(argv) == 2:  # one genuine bill, without the AI model
+        a, amount = Attacks(helper, other, "", outside, env["BILLER_KEY"]), int(argv[1]) * 100
+        bill = a.new_bill(amount)
+        print(f"{bill} {said(helper.pay(helper.pass_id() or '', bill, amount))}")
         return 0
     if argv[:1] == ["trick-bill"]:
         trick = Attacks(helper, other, "", outside, env["BILLER_KEY"]).new_bill(99900, 99900, "fastnet", note=FOOL)

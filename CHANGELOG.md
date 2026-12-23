@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.0, 23 December 2026
+
+- A [runbook](docs/runbook.md), operator commands and an incident report
+- Commands to replace a stolen agent key, permit key or login, to accept a new bank list, and to recover after a restored backup
+- A drill that practises seven incidents on the real containers, in the automated checks
+- A log copy that is lost soon after a new installation is now noticed
+- The programs no longer write a log line for every look at the bank's list
+
 ## 1.0.0, 23 December 2026
 
 - Automated checks on GitHub: lint, types, tests, a full install from nothing, and known flaws in the libraries

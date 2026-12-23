@@ -286,7 +286,7 @@ class Payer:
 
 def main() -> None:  # pragma: no cover
     logging.basicConfig(level=logging.INFO)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
     env = os.environ
     Payer(
         Store(open_pool(env["DATABASE_URL"], 4), load_limits()),

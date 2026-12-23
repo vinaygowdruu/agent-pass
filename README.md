@@ -28,7 +28,7 @@ The [test report](docs/test-report.md) lists what testing found, and what is sti
 4. `2 - Ask the AI agent.bat` lets the agent pay. Choice 3 uses an agent told to obey text hidden in a bill.
 5. `3 - Attack it.bat` plays one of ten attacks. Imran's login shows the bank's side.
 
-`4 - Run the tests.bat` runs the tests. `5 - Stop.bat` stops it and keeps the data. `6 - Reset the demo.bat` clears the made-up data. `7 - Score the AI model.bat` scores your local model on 148 requests. `8 - Check a fresh install.bat` installs a second copy from nothing, attacks it and removes it.
+`4 - Run the tests.bat` runs the tests. `5 - Stop.bat` stops it and keeps the data. `6 - Reset the demo.bat` clears the made-up data. `7 - Score the AI model.bat` scores your local model on 148 requests. `8 - Check a fresh install.bat` installs a second copy from nothing, attacks it, practises seven incidents and removes it. `9 - Incident report.bat` shows what happened in the last day.
 
 The AI agent needs [Ollama](https://ollama.com) and a graphics card that can run `qwen3:14b`. The passes, the attacks and all checks work without it.
 
@@ -87,6 +87,10 @@ P00 means that the bank has stopped all agent payments. Five refusals in ten min
 | Tool server, `agent/tools.py` | Three tools for the AI model. Signs its requests | The agent's key |
 
 `rules.py` holds the decision as one plain function. Limits are in `settings.yaml`. `docs/requirements.yaml` lists each requirement with the tests that prove it.
+
+## When something goes wrong
+
+The [runbook](docs/runbook.md) covers stolen keys and logins, a wrong bank list, a damaged log, backups, and an agent that paid the wrong bill. `checks/drill.py` practises seven of these on the real containers with the same commands. See also the [practice incidents](docs/incidents/2026-12-23-practice.md), and the [lessons learned and version 2 list](docs/lessons.md).
 
 ## What it does not stop
 

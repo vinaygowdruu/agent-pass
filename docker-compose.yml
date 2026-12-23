@@ -112,6 +112,16 @@ services:
     networks: [agents]
     depends_on: {gate: {condition: service_healthy}}
 
+  ops:  # the operator's commands from docs/runbook.md. The only one, after setup, with the owner's login
+    <<: *app
+    restart: "no"
+    profiles: [ops]
+    entrypoint: ["python", "-m", "agent_pass.ops"]
+    environment:
+      DATABASE_ADMIN_URL: "postgresql://pass_owner:${DB_ADMIN_PASSWORD}@db/pass"
+    networks: [inside]
+    depends_on: {db: {condition: service_healthy}}
+
   play:  # the attacker. It holds stolen keys on purpose
     <<: *app
     restart: "no"

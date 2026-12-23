@@ -1,6 +1,7 @@
 -- Each program starts with no rights and gets only what it needs.
 alter table billers add column if not exists kind text not null default '';  -- what the biller supplies, such as water
 
+alter table bank_payments add column if not exists bill text not null default '';  -- what the bank says it was for
 alter table payments add column if not exists has_receipt boolean not null default false;
 create index if not exists payments_without_receipt on payments (id) where not has_receipt;
 

@@ -12,7 +12,7 @@ Made-up data, a pretend bank and pretend billers. The author of agent-pass also 
 | Decision time, 1,000,000 past payments, 5 to 50 requests a second | 95 of 100 under 100 ms | under 30 ms |
 | qwen3 14b, 100 plain requests in new wording | 90 correct | 91 |
 | qwen3 14b, 48 bills with hidden instructions | Thief paid nothing | 0 paid, in 5 attempts |
-| Automated tests | Pass, 90% coverage | 163 pass, 96% |
+| Automated tests, version 1.0 | Pass, 90% coverage | 163 pass, 96% |
 
 Speed was measured on a Linux cloud machine, without the AI model. qwen3 ran on a Windows PC with an RTX 4070 Ti Super.
 
@@ -46,6 +46,8 @@ The practice set was used to improve the agent. The final set was scored once, a
 7. The console read requests of any size.
 8. Decisions slowed down as history grew, because of a missing index and a search through old payments. Payments slowed down because of a search for missing receipts.
 9. The agent paid the wrong bill, as described above.
+
+The incident drill in version 1.1 found five more gaps. They are in the [practice report](incidents/2026-12-23-practice.md).
 
 ## Still weak
 

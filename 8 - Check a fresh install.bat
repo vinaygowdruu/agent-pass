@@ -18,8 +18,11 @@ if not defined PY (
 )
 if not exist logs mkdir logs
 set PYTHONUTF8=1
-echo Installing a second copy from nothing, using it, attacking it, restarting it, then removing it.
+echo Installing a second copy from nothing, attacking it, practising seven incidents, then removing it.
 echo Your demo is not touched. This takes several minutes...
 %PY% checks\smoke.py > logs\fresh-install.txt 2>&1
+chcp 65001 >nul
 type logs\fresh-install.txt
+%PY% checks\drill.py > logs\drill.txt 2>&1
+type logs\drill.txt
 pause

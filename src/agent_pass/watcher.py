@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -40,13 +41,16 @@ class Watcher:
     def __init__(self, store: Store, bank: BankList, billers: BillerLink, head_file: Path) -> None:
         self.store, self.bank, self.billers, self.head_file = store, bank, billers, head_file
         self.full_check: datetime | None = None
+        self.noted = False
 
     # ------------------------------------------------------------ the bank's list
     def look(self) -> int:
         """Raises if the list or the billers cannot be read. Then the payer stops paying."""
         s, began = self.store, self.store.clock()
         with s.pool.connection() as c:
-            last = c.execute("select seq, bank_ref from bank_payments order by seq desc limit 1").fetchone()
+            last = c.execute(
+                "select seq, bank_ref from bank_payments where seq > 0 order by seq desc limit 1"
+            ).fetchone()
         # Ask for the last one again too. If it is gone, the list was reset and new entries could be missed.
         made = self.bank.after(last["seq"] - 1 if last else 0)
         if last:
@@ -85,8 +89,8 @@ class Watcher:
             amount = amount if type(amount) is int and 0 < amount <= MOST else 0
             payment_id = self._allowed(c, ref, account, clean(raw.get("ifsc"), 20), bill, amount, billers)
             c.execute(
-                "insert into bank_payments values (%s, %s, %s, %s, %s, %s)",
-                (seq, ref, account[-4:], amount, payment_id, now),
+                "insert into bank_payments (seq, bank_ref, account_ending, amount_paise, payment_id, seen_at, bill) values (%s, %s, %s, %s, %s, %s, %s)",
+                (seq, ref, account[-4:], amount, payment_id, now, clean(raw.get("bill") or "", 40)),
             )
             if payment_id is None:
                 lock_everyone(c)  # before anything else, or a busy gate and this stop could block each other
@@ -163,11 +167,22 @@ class Watcher:
             self.full_check = now
         if last and last[0]:
             self._save(*last)
-            if full:
+            if not self.noted:  # the log itself must say that a copy exists, or a missing one looks like a first start
                 with s.pool.connection() as c:
                     if not c.execute("select 1 from audit_log where action = %s limit 1", (COPY,)).fetchone():
                         audit.write(c, now, "watcher", COPY)
+                self.noted = True
         return None
+
+    def new_copy(self) -> str:
+        """For the operator, once a person knows why the old copy is wrong. Never hides a change inside the log."""
+        with self.store.pool.connection() as c:
+            problem, last = audit.read(c)
+            if problem:
+                return f"Nothing was changed. The log itself is damaged: {problem}. See part C of the runbook."
+            audit.write(c, self.store.clock(), "operator", "new outside copy of the log")
+        self._save(*last)
+        return f"A new copy was started at row {last[0]}."
 
     def _saved(self, c: Conn) -> tuple[tuple[int, bytes] | None, str | None]:
         try:
@@ -219,14 +234,18 @@ class Watcher:
 
 def main() -> None:  # pragma: no cover
     logging.basicConfig(level=logging.INFO)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
     env = os.environ
-    Watcher(
+    watcher = Watcher(
         Store(open_pool(env["DATABASE_URL"], 4), load_limits()),
         BankList(env["OUTSIDE_URL"], env["BANK_READ_KEY"]),
         BillerLink(env["OUTSIDE_URL"], env["BILLER_KEY"]),
         Path(env.get("LOG_HEAD_FILE", "log-head/head.txt")),
-    ).run()
+    )
+    if sys.argv[1:] == ["new-log-copy"]:
+        print(watcher.new_copy())
+    else:
+        watcher.run()
 
 
 if __name__ == "__main__":

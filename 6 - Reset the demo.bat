@@ -10,6 +10,6 @@ if errorlevel 1 (
 echo This deletes the made-up passes, payments and bills of this demo. Your logins stay the same.
 echo Press Ctrl+C to keep them.
 pause
-docker compose --profile play --profile agent down -v
+docker compose --profile play --profile agent --profile ops down -v
 echo Done. Run "1 - Start.bat" for a fresh demo.
 pause

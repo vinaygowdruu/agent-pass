@@ -6,16 +6,19 @@ python checks/smoke.py            builds without any saved layers, which takes a
 python checks/smoke.py --quick    uses the image that is already built
 """
 
+import contextlib
 import http.cookiejar
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import urllib.request
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -98,23 +101,45 @@ def until(what: str, true: object, seconds: int = 30) -> None:
     raise SystemExit(f"FAILED: {what}\n" + compose("logs", "--tail", "30"))
 
 
-def main() -> None:
-    if "--quick" not in sys.argv:
-        subprocess.run(
-            ["docker", "build", "-q", "--no-cache", "--target", "app", "-t", "agent-pass", "."], cwd=ROOT, check=True
-        )
-        print("  ok  the program is built from nothing", flush=True)
+def build() -> None:
+    subprocess.run(
+        ["docker", "build", "-q", "--no-cache", "--target", "app", "-t", "agent-pass", "."], cwd=ROOT, check=True
+    )
+    print("  ok  the program is built from nothing", flush=True)
+
+
+def up(*parts: str) -> None:
+    compose("up", "-d", "--no-build", "--wait", *(parts or ("gate", "console", "payer", "watcher")))
+
+
+def remove() -> None:
+    compose("--profile", "play", "--profile", "agent", "--profile", "ops", "down", "-v")
+
+
+@contextlib.contextmanager
+def installed() -> Iterator[dict[str, str]]:
+    """A second copy with its own secrets and data. Gives the secrets, and removes everything at the end."""
     made = subprocess.run(
         ["docker", "run", "--rm", "agent-pass", "python", "-c", MAKE_ENV], capture_output=True, text=True, check=True
     )
     FOLDER.mkdir()
     (FOLDER / "env").write_text(made.stderr)
-    env = dict(line.split("=", 1) for line in made.stderr.splitlines() if "=" in line and line[0] != "#")
     model = HTTPServer((MODEL_HOST, MODEL_PORT), ObeysEverything)
     threading.Thread(target=model.serve_forever, daemon=True).start()
     try:
-        compose("--profile", "play", "--profile", "agent", "down", "-v")
-        compose("up", "-d", "--no-build", "--wait", "gate", "console", "payer", "watcher")
+        remove()
+        up()
+        yield dict(line.split("=", 1) for line in made.stderr.splitlines() if "=" in line and line[0] != "#")
+    finally:
+        model.shutdown()
+        remove()
+        shutil.rmtree(FOLDER)
+
+
+def main() -> None:
+    if "--quick" not in sys.argv:
+        build()
+    with installed() as env:
         meera, imran = Person("meera", env["PASSWORD_MEERA"]), Person("imran", env["PASSWORD_IMRAN"])
         until("all parts report that they are working", lambda: meera("/view")["warning"] == "")
         meera(
@@ -167,7 +192,7 @@ def main() -> None:
             meera(f"/passes/{p['id']}/resume", {})
         before = len(meera("/view")["history"])
         compose("restart")
-        compose("up", "-d", "--no-build", "--wait", "gate", "console", "payer", "watcher")
+        up()
         until("everything restarts, and the audit log is intact", lambda: meera("/view")["warning"] == "")
         assert len(meera("/view")["history"]) == before
         meera(
@@ -189,12 +214,6 @@ def main() -> None:
         ).stdout
         assert "agents" not in used
         print("  ok  the console is not on the agent's network\nAll good.")
-    finally:
-        model.shutdown()
-        if "--keep" not in sys.argv:
-            compose("--profile", "play", "--profile", "agent", "down", "-v")
-            (FOLDER / "env").unlink()
-            FOLDER.rmdir()
 
 
 if __name__ == "__main__":

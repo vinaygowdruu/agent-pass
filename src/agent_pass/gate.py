@@ -324,6 +324,6 @@ def errors(app: FastAPI, log: logging.Logger) -> None:
 
 def production_app() -> FastAPI:  # pragma: no cover
     logging.basicConfig(level=logging.INFO)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
     store = Store(open_pool(os.environ["DATABASE_URL"]), load_limits())
     return create_app(Gate(store, BillerLink(os.environ["OUTSIDE_URL"], os.environ["BILLER_KEY"])))
