@@ -1,0 +1,21 @@
+name: ci
+on:
+  push: {branches: [main]}  # pull requests are checked by the line below
+  pull_request:
+  schedule: [{cron: "17 3 * * 1"}]  # weekly, because new library flaws appear without a change here
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Lint, types and tests on a real PostgreSQL
+        run: |
+          docker compose -f docker-compose.test.yml build test
+          docker compose -f docker-compose.test.yml run --rm test
+      - name: Install from nothing, use it, attack it and restart it
+        run: python3 checks/smoke.py
+      - name: Known flaws in the libraries
+        run: pipx run pip-audit==2.10.1 -r requirements.lock --disable-pip

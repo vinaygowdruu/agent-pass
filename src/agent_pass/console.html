@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent pass</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f1f4f2;--card:#fff;--ink:#17231f;--soft:#56645e;--line:#d5ddd8;--act:#0b5d4b;--tint:#e2efea;--warn:#8a5100;--warnbg:#fdf1da;--bad:#ab2419;--badbg:#fbe6e3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #a9b7b0;background:var(--card);border-radius:7px;padding:7px 15px}
+button.main{background:var(--act);border-color:var(--act);color:#fff;font-weight:600}
+button.bad{border-color:var(--bad);color:var(--bad);font-weight:600}
+button.link{border:0;background:none;padding:0;color:var(--act);text-decoration:underline}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #e8a317;outline-offset:1px}
+input,select,textarea{border:1px solid #93a39b;border-radius:7px;padding:8px 10px;width:100%;background:#fff}
+input[type=checkbox]{width:auto;accent-color:var(--act)}
+h1{font-size:21px;margin:0}h2{font-size:16px;margin:0 0 12px}h3{font-size:16px;margin:0}p{margin:0}
+label{display:grid;gap:4px}
+.soft{color:var(--soft)}.err{color:var(--bad);font-weight:600}.err:empty{display:none}
+#login{max-width:320px;margin:15vh auto;display:grid;gap:14px;padding:0 16px}
+#app[hidden]{display:none}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 28px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{margin-right:auto}
+.band{padding:11px 28px;font-weight:600}.band[hidden]{display:none}.band.off{background:var(--bad);color:#fff}.band.warn{background:var(--warnbg);color:var(--warn)}.band.ok{background:var(--tint);color:var(--act)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:26px 28px}
+section+section{margin-top:32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card+.card{margin-top:12px}.card.ask{border:2px solid var(--act)}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.sum{font-size:20px;font-weight:600;white-space:nowrap}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.bar{height:7px;border-radius:4px;background:var(--line);margin:6px 0 2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--act)}
+.line{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:4px 14px;padding:11px 0;border-top:1px solid var(--line)}
+.line .soft{grid-column:2}.line .sum{font-size:15px;text-align:right}.line .side{grid-column:3;grid-row:1/3;text-align:right}
+.tag{font-weight:600}.PAID{color:var(--act)}.REFUSED,.FAILED,.critical{color:var(--bad)}.warning{color:var(--warn)}
+form.card{display:grid;gap:14px}fieldset{border:0;padding:0;margin:0;display:grid;gap:7px}legend{padding:0;margin-bottom:6px}
+fieldset label{display:flex;gap:9px;align-items:center}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+dialog{border:0;border-radius:12px;padding:24px;max-width:560px;width:calc(100% - 32px);color:var(--ink)}dialog::backdrop{background:#17231f99}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;margin:16px 0}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+textarea{font:12px/1.4 Consolas,monospace;height:84px;resize:vertical}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:20px 16px}header,.band{padding-left:16px;padding-right:16px}.two{grid-template-columns:1fr}.line{grid-template-columns:72px minmax(0,1fr) auto}}
+</style>
+</head>
+<body>
+<form id="login"><h1>Agent pass</h1><label>Name<input id="user" autocomplete="username"></label><label>Password<input id="password" type="password" autocomplete="current-password"></label><button class="main">Log in</button><p class="err" id="loginErr" role="alert"></p></form>
+<div id="app" hidden>
+<header><h1 id="title"></h1><span class="soft" id="who"></span><button id="out">Log out</button></header>
+<div class="band off" id="off" role="alert" hidden></div><div class="band warn" id="warn" role="alert" hidden></div><div class="band ok" id="note" role="status" hidden></div>
+<main><div id="left"></div><div id="right"></div></main>
+</div>
+<dialog id="box"></dialog>
+<script>
+const $=s=>document.querySelector(s);let view=null,drawn={},timer=null,making=false,noteTimer=null;
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e&&a!=="style"?e[a]=v:e.setAttribute(a,v);e.append(...k.flat().filter(x=>x!=null&&x!==false));return e};
+const rs=p=>"₹"+(p/100).toLocaleString("en-IN",{maximumFractionDigits:2});
+const when=t=>{const d=new Date(t),o={hour:"2-digit",minute:"2-digit",hour12:false};return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString("en-IN",o):d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})};
+const day=t=>new Date(t).toLocaleDateString("en-IN",{day:"numeric",month:"long"});
+async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Console":"yes","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});let d={};try{d=await r.json()}catch{}if(!r.ok){if(r.status===401&&view)leave();throw Error(d.error||"Something went wrong. Try again.")}return d}
+function say(text,bad){const n=$("#note");n.textContent=text;n.className="band "+(bad?"off":"ok");n.hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>n.hidden=true,9000)}
+const act=(path,body,done)=>async e=>{const b=e.target;b.disabled=true;try{const r=await api(path,body||{});say(typeof done==="function"?done(r):done)}catch(x){say(x.message,true)}b.disabled=false;drawn={};await load()};
+function part(id,data,make){const s=JSON.stringify(data);if(drawn[id]===s)return;drawn[id]=s;$(id).replaceChildren(...[make()].flat().filter(Boolean))}
+const left=r=>r.already_left?`${r.already_left} payment${r.already_left>1?"s were":" was"} already on the way and may still arrive.`:"Nothing was on its way.";
+const words={PAID:"Paid",REFUSED:"Refused",CLOSED:"Closed",FAILED:"Failed",READY:"Allowed",SENDING:"On its way"};
+
+// ---------------------------------------------------------------- customer
+function customer(v){$("#title").textContent="My agents";
+ if(!(making&&document.querySelector("#agent")))part("#left",[v.waiting,v.passes,v.running,making],()=>[
+  el("section",{},el("h2",{},`Waiting for you (${v.waiting.length})`),v.waiting.length?v.waiting.map(ask):el("p",{className:"soft"},"Nothing needs your approval.")),
+  el("section",{},el("h2",{},"Passes"),v.passes.map(pass),v.passes.length?null:el("p",{className:"soft"},"No agent can pay for you yet."),making?maker(v):el("div",{className:"row"},el("button",{className:v.passes.length?"":"main",onclick:()=>{making=true;draw()}},"Create a pass")))]);
+ part("#right",v.history,()=>[el("h2",{},"History"),...v.history.map(h=>el("div",{className:"line"},el("span",{className:"tag "+h.state},words[h.state]),el("span",{},`${h.payee}, bill ${h.bill_id}`),el("span",{className:"side"},el("span",{className:"sum"},rs(h.amount_paise)),el("br"),h.receipt?el("button",{className:"link",onclick:()=>receipt(h.receipt)},"Receipt"):null),el("span",{className:"soft"},`${when(h.requested_at)}${h.reason&&h.state!=="PAID"&&h.state!=="SENDING"?". "+h.reason:""}`))),v.history.length?null:el("p",{className:"soft"},"Payments and refusals will be listed here.")])}
+function ask(w){const shown={bill_id:w.bill_id,amount_paise:w.amount_paise};return el("div",{className:"card ask"},el("div",{className:"top"},el("h3",{},w.payee),el("span",{className:"sum"},rs(w.amount_paise))),el("p",{},`Bill ${w.bill_id}, asked by ${w.agent} at ${when(w.requested_at)}`),el("p",{className:"soft"},w.reason),
+ el("div",{className:"row"},el("button",{className:"main",onclick:act(`/payments/${w.id}/approve`,shown,`Approved. ${rs(w.amount_paise)} is going to ${w.payee}.`)},"Approve"),el("button",{onclick:act(`/payments/${w.id}/decline`,shown,"Declined. No money moved.")},"Decline")))}
+function pass(p){const s=p.suspended?"Suspended by the bank":p.ended?"Ended":p.state==="paused"?"Paused":"Active until "+day(p.ends_at);
+ return el("div",{className:"card"},el("div",{className:"top"},el("h3",{},p.agent),el("span",{className:p.state==="active"&&!p.ended&&!p.suspended?"PAID tag":"warning tag"},s)),p.note&&p.state==="paused"?el("p",{className:"warning"},p.note):null,el("p",{className:"soft"},p.payees.join(", ")),
+ el("p",{style:"margin-top:10px"},`${rs(p.used)} of ${rs(p.month_paise)} used or waiting, last 30 days`),el("div",{className:"bar"},el("i",{style:`width:${Math.min(100,100*p.used/p.month_paise)}%`})),
+ el("p",{className:"soft"},`At most ${rs(p.per_payment_paise)} each. Asks you above ${rs(p.approval_above_paise)}.`),
+ el("div",{className:"row"},p.state==="active"?el("button",{onclick:act(`/passes/${p.id}/pause`,null,r=>"Paused. "+left(r))},"Pause"):el("button",{className:"main",onclick:act(`/passes/${p.id}/resume`,null,"The pass is active again.")},"Resume"),el("button",{className:"bad",onclick:act(`/passes/${p.id}/revoke`,null,r=>"Revoked. "+left(r))},"Revoke")))}
+function maker(v){const m=v.most,num=(id,text,max)=>el("label",{},text,el("input",{id,type:"number",min:1,max:max/100,value:max/100,required:true}));
+ const f=el("form",{className:"card",style:"margin-top:12px"},el("h3",{},"New pass"),el("label",{},"Agent",el("select",{id:"agent"},v.agents.map(a=>el("option",{value:a.id},a.name)))),
+ el("fieldset",{},el("legend",{},"It may pay"),v.billers.map(b=>el("label",{},el("input",{type:"checkbox",name:"payee",value:b.id}),b.name))),
+ el("div",{className:"two"},num("per","Most for one payment (₹)",m.per_payment),num("month","Most in 30 days (₹)",m.month),num("above","Ask me above (₹)",m.approval_above),el("label",{},"Days it lasts",el("input",{id:"days",type:"number",min:1,max:m.days,value:m.days,required:true}))),
+ el("p",{className:"soft"},`In its first 24 hours, a new agent can pay ${rs(m.first_day)} in total. A new pass replaces the old one for the same agent.`),el("p",{className:"err",role:"alert"}),
+ el("div",{className:"row",style:"margin-top:0"},el("button",{className:"main"},"Create pass"),el("button",{type:"button",onclick:()=>{making=false;draw()}},"Cancel")));
+ f.onsubmit=async e=>{e.preventDefault();const n=i=>Math.round(+f.querySelector(i).value*100);try{await api("/passes",{agent_id:f.querySelector("#agent").value,payees:[...f.querySelectorAll("[name=payee]:checked")].map(x=>x.value),per_payment_paise:n("#per"),month_paise:n("#month"),approval_above_paise:n("#above"),days:+f.querySelector("#days").value});making=false;say("The pass is ready. The agent can use it now.");load()}catch(x){f.querySelector(".err").textContent=x.message}};return f}
+
+// ---------------------------------------------------------------- receipts
+function details(c){const rows=[["Result",words[c.result]||c.result],["Reason",c.reason],["Payee",c.payee],["Bill",c.bill],["Amount",rs(c.amount_paise)],["Agent",c.agent],["Pass",c.pass],["Approved by",c.approved_by],["Asked at",c.asked_at&&new Date(c.asked_at).toLocaleString("en-IN")],["Finished at",c.ended_at&&new Date(c.ended_at).toLocaleString("en-IN")]];return el("dl",{},rows.filter(r=>r[1]).flatMap(r=>[el("dt",{},r[0]),el("dd",{},r[1])]))}
+async function receipt(text){const box=$("#box");let r;try{r=await api("/receipts/check",{receipt:text})}catch(x){return say(x.message,true)}
+ box.replaceChildren(el("h2",{},r.genuine?`Receipt ${r.content.payment}`:"This receipt is not genuine"),r.genuine?el("p",{className:"PAID tag"},"Signature checked"):el("p",{},"It was changed, or another key signed it."),r.genuine?details(r.content):"",el("label",{},"Signed text",el("textarea",{readOnly:true,value:text})),el("div",{className:"row"},el("button",{onclick:async e=>{await navigator.clipboard.writeText(text);e.target.textContent="Copied"}},"Copy"),el("button",{className:"main",onclick:()=>box.close()},"Close")));box.showModal()}
+
+// ---------------------------------------------------------------- analyst
+function analyst(v){$("#title").textContent="Agent payments";
+ part("#left",[v.agents,v.running],()=>[el("section",{},el("h2",{},"Agents, last 24 hours"),v.agents.map(a=>el("div",{className:"card"},el("div",{className:"top"},el("h3",{},a.name),a.suspended?el("span",{className:"tag critical"},"Suspended"):null),el("p",{},`${a.paid} paid, ${a.refused} refused`),el("p",{className:"soft"},`Passes: ${a.active} active, ${a.paused} paused`),el("div",{className:"row"},a.suspended?el("button",{onclick:act(`/agents/${a.id}/restore`,null,`${a.name} can be used again.`)},"Restore"):el("button",{className:"bad",onclick:act(`/agents/${a.id}/suspend`,null,`${a.name} is suspended for every customer.`)},"Suspend"))))),
+  el("section",{},el("h2",{},"All agent payments"),el("p",{className:"soft"},v.running?"Payments are running.":"Payments are stopped."),el("div",{className:"row"},v.running?el("button",{className:"bad",onclick:act("/stop",null,"All agent payments are stopped.")},"Stop all"):el("button",{className:"main",onclick:act("/restart",null,"Payments are running again.")},"Restart"))),checker()]);
+ part("#right",[v.alerts,v.refusals],()=>[el("section",{},el("h2",{},"Alerts"),v.alerts.map(a=>el("div",{className:"line"},el("span",{className:"tag "+a.level},when(a.at)),el("span",{style:"grid-column:2/4"},a.message))),v.alerts.length?null:el("p",{className:"soft"},"No alerts.")),
+  el("section",{},el("h2",{},"Refused requests"),v.refusals.map(r=>el("div",{className:"line"},el("span",{className:"tag"},r.rule),el("span",{},r.reason),el("span",{className:"side soft"},when(r.requested_at)),el("span",{className:"soft"},`${r.agent}, bill ${r.bill_id}, ${rs(r.amount_paise)}`))),v.refusals.length?null:el("p",{className:"soft"},"None."))])}
+let kept=null;function checker(){return kept||=makeChecker()}
+function makeChecker(){const t=el("textarea",{placeholder:"Paste the signed text here"});return el("section",{},el("h2",{},"Check a receipt"),el("label",{},el("span",{},"Signed text"),t),el("div",{className:"row"},el("button",{onclick:()=>t.value.trim()&&receipt(t.value.trim())},"Check")))}
+
+function draw(){const v=view;$("#who").textContent=v.user.name;$("#off").hidden=v.running;$("#off").textContent=v.user.role==="customer"?"The bank has stopped all agent payments for now.":`Everything is stopped since ${when(v.since)}. ${v.reason}`;$("#warn").hidden=!v.warning;$("#warn").textContent=v.warning;v.user.role==="customer"?customer(v):analyst(v)}
+async function load(){try{view=await api("/view");$("#login").style.display="none";$("#app").hidden=false;draw()}catch(e){if(view){$("#warn").hidden=false;$("#warn").textContent="This screen has lost contact with the bank. What you see may be out of date."}}}
+function leave(){view=null;drawn={};making=false;clearInterval(timer);$("#app").hidden=true;$("#login").style.display="";$("#password").value=""}
+const start=()=>{clearInterval(timer);timer=setInterval(load,2000)};
+$("#login").onsubmit=async e=>{e.preventDefault();try{await api("/login",{user:$("#user").value,password:$("#password").value});$("#loginErr").textContent="";await load();start()}catch(x){$("#loginErr").textContent=x.message}};
+$("#out").onclick=async()=>{try{await api("/logout",{})}catch{}leave()};
+load().then(()=>view&&start());
+</script>
+</body>
+</html>

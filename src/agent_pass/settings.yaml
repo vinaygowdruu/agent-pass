@@ -1,0 +1,22 @@
+# Demo values. The first three copy the caps reported for UPI Circle.
+max_payment_paise: 500000        # most a pass may allow for one payment
+first_day_paise: 500000          # total in the first 24 hours with a new agent
+max_month_paise: 1500000         # most a pass may allow in any 30 days
+max_approval_above_paise: 200000 # the customer is always asked above this
+max_pass_days: 90
+unusual_times: 2                 # ask when a bill is more than this many times the last one
+waiting_most: 3                  # payments that may wait for one customer and agent
+waiting_hours: 24                # how long a payment waits for the customer
+declined_hours: 24               # a declined bill cannot be asked for again until then
+approval_minutes: 10             # how long an approval can be used
+permit_seconds: 60
+permit_grace_seconds: 5          # for clocks that differ a little
+permit_tries: 3
+pause_after_refusals: 5
+pause_window_minutes: 10
+request_max_age_seconds: 300
+requests_per_minute: 120         # for one agent
+bank_check_max_age_seconds: 30   # nothing is paid if the watcher has not read the bank's list since then
+session_minutes: 60
+login_tries: 5
+login_wait_minutes: 15

@@ -1,0 +1,20 @@
+# Each requirement and the tests that prove it.
+FR-01: {need: "A pass names one agent, payees, limits and an end date", tests: [test_a_pass_needs_every_part, test_limits_cannot_go_above_the_banks, test_a_pass_ends]}
+FR-02: {need: "A pass works only with that agent's key", tests: [test_stolen_pass_needs_the_agents_key, test_signature_covers_everything]}
+FR-03: {need: "Pay only payees on the pass, at the biller's account", tests: [test_payee_off_the_pass_is_refused, test_account_number_in_a_request_is_rejected, test_a_normal_payment_reaches_the_biller]}
+FR-04: {need: "Pay a bill once, for its exact amount", tests: [test_amount_must_match_the_bill, test_a_bill_is_paid_once, test_the_same_request_twice_is_one_payment]}
+FR-05: {need: "Limits hold, even at the same moment", tests: [test_per_payment_limit, test_first_day_limit, test_month_limit_is_the_last_30_days, test_a_new_pass_does_not_reset_the_limits, test_fifty_requests_at_once_stay_in_the_limits, test_a_broken_gate_cannot_pass_the_limits]}
+FR-06: {need: "Ask the customer about large or unusual bills", tests: [test_large_and_unusual_bills_wait, test_at_most_three_wait, test_a_declined_bill_is_not_asked_again_at_once]}
+FR-07: {need: "An approval covers one bill and ends after 10 minutes", tests: [test_an_approval_covers_only_what_was_shown, test_an_unused_approval_ends_after_ten_minutes, test_an_approval_for_another_bill_does_not_count]}
+FR-08: {need: "A permit works once and ends after 60 seconds", tests: [test_permit_works_once, test_late_permit_is_refused, test_altered_or_wrong_kind_of_permit_is_refused]}
+FR-09: {need: "Pause and revoke work at once", tests: [test_revoke_closes_everything_that_has_not_left, test_pause_and_resume, test_revoke_beats_the_payer, test_revoked_between_two_tries]}
+FR-10: {need: "The agent cannot create, widen or approve", tests: [test_the_gate_has_no_way_to_change_a_pass, test_each_program_has_only_its_own_rights, test_made_up_tools_and_arguments_do_nothing]}
+FR-11: {need: "A signed receipt for every answer", tests: [test_every_answer_gets_a_receipt, test_sealed_text_cannot_be_changed_or_reused]}
+FR-12: {need: "Automatic pause, and suspending an agent for everyone", tests: [test_repeated_refusals_pause_the_pass, test_a_stranger_cannot_pause_someones_pass, test_suspending_an_agent_works_for_every_customer]}
+FR-13: {need: "Match every bank payment", tests: [test_a_stolen_permit_key_is_noticed_and_everything_stops, test_a_real_payment_sent_elsewhere_is_noticed, test_a_payment_without_its_approval_is_noticed, test_a_busy_gate_cannot_delay_the_emergency_stop]}
+FR-14: {need: "Three tools only", tests: [test_the_model_gets_three_tools_and_no_key, test_a_model_fooled_by_a_bill_cannot_pay_the_thief]}
+NFR-01: {need: "If something fails, no money moves", tests: [test_no_decision_without_the_database, test_no_decision_without_the_billers, test_nothing_is_paid_while_the_bank_cannot_be_watched, test_a_lost_reply_is_not_paid_twice, test_random_thief]}
+NFR-02: {need: "95 of 100 decisions under 100 ms", tests: [], planned: "Measured by checks/speed.py, results in docs/test-report.md"}
+NFR-03: {need: "A change to the audit log is noticed", tests: [test_log_shows_an_edit, test_log_shows_a_missing_end_and_a_lost_copy]}
+NFR-04: {need: "No keys or full account numbers in logs", tests: [test_no_secret_or_full_account_in_the_log_or_alerts]}
+NFR-05: {need: "90% coverage, and a test for each requirement", tests: [test_every_requirement_has_a_test_that_exists]}

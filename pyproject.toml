@@ -1,0 +1,44 @@
+[project]
+name = "agent-pass"
+version = "1.0.0"
+description = "Limited, revocable permission for an AI agent to pay bills (made-up data)"
+requires-python = ">=3.12"
+dependencies = [
+  "cryptography>=43", "fastapi>=0.115", "httpx2>=2", "mcp>=2.4", "psycopg[binary,pool]>=3.2", "pydantic>=2.8", "pyyaml>=6", "uvicorn>=0.30",
+]
+[project.optional-dependencies]
+dev = ["mypy>=1.11", "pytest>=8", "pytest-cov>=5", "ruff>=0.6", "types-PyYAML"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_pass", "agent", "sim"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-q"
+filterwarnings = ["ignore:Using .httpx. with"]
+
+[tool.coverage.report]
+fail_under = 90
+
+[tool.ruff]
+line-length = 120
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["E501"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"sim/*" = ["S311"]
+"checks/*" = ["S"]
+"evals/*" = ["S"]
+"src/agent_pass/{rules,console}.py" = ["S105"]  # "pass" here is a permission, not a password
+"src/*" = ["S101"]  # asserts only tell the type checker a row exists
+
+[tool.mypy]
+strict = true
+files = ["src", "agent", "sim", "evals"]
+mypy_path = "src"
+explicit_package_bases = true

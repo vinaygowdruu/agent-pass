@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.egg-info/
+.env
+.env.*
+.coverage
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.tgz
+private/
+*.dump
+logs/

@@ -1,0 +1,131 @@
+# The agent shares a network with the gate only. The console, the payer and the watcher are not on it.
+name: agent-pass
+
+x-app: &app
+  image: agent-pass
+  build: {context: ., target: app}
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+
+services:
+  db:
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    restart: unless-stopped
+    environment: {POSTGRES_USER: pass_owner, POSTGRES_DB: pass, POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD}"}
+    volumes: ["data:/var/lib/postgresql/data"]
+    networks: [inside]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pass_owner -d pass"], interval: 2s, retries: 30}
+
+  setup:
+    <<: *app
+    restart: "no"
+    command: python -m agent_pass.setup
+    environment:
+      DATABASE_ADMIN_URL: "postgresql://pass_owner:${DB_ADMIN_PASSWORD}@db/pass"
+      DB_GATE_PASSWORD: "${DB_GATE_PASSWORD}"
+      DB_CONSOLE_PASSWORD: "${DB_CONSOLE_PASSWORD}"
+      DB_PAYER_PASSWORD: "${DB_PAYER_PASSWORD}"
+      DB_WATCHER_PASSWORD: "${DB_WATCHER_PASSWORD}"
+      BILL_HELPER_PUBLIC_KEY: "${BILL_HELPER_PUBLIC_KEY}"
+      QUICK_ASSISTANT_PUBLIC_KEY: "${QUICK_ASSISTANT_PUBLIC_KEY}"
+      PASSWORD_MEERA: "${PASSWORD_MEERA}"
+      PASSWORD_ARJUN: "${PASSWORD_ARJUN}"
+      PASSWORD_IMRAN: "${PASSWORD_IMRAN}"
+    networks: [inside]
+    depends_on: {db: {condition: service_healthy}}
+
+  outside:  # the pretend bank and billers. It knows only the public half of the permit key
+    <<: *app
+    command: uvicorn --factory sim.outside:production_app --host 0.0.0.0 --port 8000 --no-access-log
+    environment:
+      PERMIT_PUBLIC_KEY: "${PERMIT_PUBLIC_KEY}"
+      BANK_READ_KEY: "${BANK_READ_KEY}"
+      BILLER_KEY: "${BILLER_KEY}"
+      OUTSIDE_FILE: /outside/records.json
+    volumes: ["outside:/outside"]
+    networks: [outside]
+    healthcheck: &healthy {test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"], interval: 3s, retries: 20}
+
+  gate:
+    <<: *app
+    command: uvicorn --factory agent_pass.gate:production_app --host 0.0.0.0 --port 8000 --no-access-log
+    environment:
+      DATABASE_URL: "postgresql://gate_app:${DB_GATE_PASSWORD}@db/pass"
+      OUTSIDE_URL: http://outside:8000
+      BILLER_KEY: "${BILLER_KEY}"
+    networks: [inside, outside, agents]
+    healthcheck: *healthy
+    depends_on: &ready {setup: {condition: service_completed_successfully}, outside: {condition: service_healthy}}
+
+  console:
+    <<: *app
+    command: uvicorn --factory agent_pass.console_api:production_app --host 0.0.0.0 --port 8000 --no-access-log
+    ports: ["127.0.0.1:${CONSOLE_PORT:-8050}:8000"]
+    environment:
+      DATABASE_URL: "postgresql://console_app:${DB_CONSOLE_PASSWORD}@db/pass"
+      RECEIPT_PUBLIC_KEY: "${RECEIPT_PUBLIC_KEY}"
+    networks: [inside, front]
+    healthcheck: *healthy
+    depends_on: {setup: {condition: service_completed_successfully}}
+
+  payer:
+    <<: *app
+    command: python -m agent_pass.payer
+    environment:
+      DATABASE_URL: "postgresql://payer_app:${DB_PAYER_PASSWORD}@db/pass"
+      OUTSIDE_URL: http://outside:8000
+      BILLER_KEY: "${BILLER_KEY}"
+      PERMIT_PRIVATE_KEY: "${PERMIT_PRIVATE_KEY}"
+      RECEIPT_PRIVATE_KEY: "${RECEIPT_PRIVATE_KEY}"
+    networks: [inside, outside]
+    depends_on: *ready
+
+  watcher:
+    <<: *app
+    command: python -m agent_pass.watcher
+    environment:
+      DATABASE_URL: "postgresql://watcher_app:${DB_WATCHER_PASSWORD}@db/pass"
+      OUTSIDE_URL: http://outside:8000
+      BANK_READ_KEY: "${BANK_READ_KEY}"
+      BILLER_KEY: "${BILLER_KEY}"
+      LOG_HEAD_FILE: /log-head/head.txt
+    volumes: ["log-head:/log-head"]
+    networks: [inside, outside]
+    depends_on: *ready
+
+  agent:  # the AI agent and its tool server. Ollama runs on your PC, outside Docker
+    <<: *app
+    restart: "no"
+    profiles: [agent]
+    entrypoint: ["python", "-m", "agent.chat"]
+    environment:
+      GATE_URL: http://gate:8000
+      AGENT_ID: bill-helper
+      AGENT_KEY: "${BILL_HELPER_PRIVATE_KEY}"
+      OLLAMA_URL: "${OLLAMA_URL:-http://host.docker.internal:11434}"
+      LLM_MODEL: "${LLM_MODEL:-qwen3:14b}"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [agents]
+    depends_on: {gate: {condition: service_healthy}}
+
+  play:  # the attacker. It holds stolen keys on purpose
+    <<: *app
+    restart: "no"
+    profiles: [play]
+    entrypoint: ["python", "-m", "sim.play"]
+    environment:
+      GATE_URL: http://gate:8000
+      OUTSIDE_URL: http://outside:8000
+      BILLER_KEY: "${BILLER_KEY}"
+      BILL_HELPER_PRIVATE_KEY: "${BILL_HELPER_PRIVATE_KEY}"
+      QUICK_ASSISTANT_PRIVATE_KEY: "${QUICK_ASSISTANT_PRIVATE_KEY}"
+      PERMIT_PRIVATE_KEY: "${PERMIT_PRIVATE_KEY}"
+    networks: [agents, outside]
+    depends_on: {gate: {condition: service_healthy}}
+
+networks: {inside: {internal: true}, outside: {internal: true}, agents: {}, front: {}}
+volumes: {data: {}, log-head: {}, outside: {}}
