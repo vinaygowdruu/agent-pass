@@ -1,6 +1,6 @@
 # Everything is fixed to one exact version. The README, "Update the libraries", says how to move them.
 # Finished downloads are kept between tries, so a slow connection does not start again from nothing.
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS base
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS base
 WORKDIR /app
 ENV PYTHONPATH=/app/src:/app PYTHONDONTWRITEBYTECODE=1 PIP_ROOT_USER_ACTION=ignore PIP_DISABLE_PIP_VERSION_CHECK=1
 
